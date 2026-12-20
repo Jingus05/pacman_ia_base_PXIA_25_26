@@ -1,3 +1,4 @@
+using Pathfinding;
 using UnityEngine;
 
 public class GhostFrightened : GhostBehavior
@@ -7,7 +8,15 @@ public class GhostFrightened : GhostBehavior
     public SpriteRenderer blue;
     public SpriteRenderer white;
 
+    [SerializeField] private Transform pacman;
+    [SerializeField] private Transform[] fleePoints;
+
     private bool eaten;
+    private IAstarAI ai;
+    private AIDestinationSetter destinationSetter;
+    private AIPath aiPath;
+    private float normalMaxSpeed;
+    private float nextPickTime;
 
     public override void Enable(float duration)
     {
@@ -18,12 +27,17 @@ public class GhostFrightened : GhostBehavior
         blue.enabled = true;
         white.enabled = false;
 
+        CancelInvoke(nameof(Flash));
         Invoke(nameof(Flash), duration / 2f);
+
+        PickFarthestPoint();
     }
 
     public override void Disable()
     {
         base.Disable();
+
+        CancelInvoke(nameof(Flash));
 
         body.enabled = true;
         eyes.enabled = true;
@@ -34,6 +48,8 @@ public class GhostFrightened : GhostBehavior
     private void Eaten()
     {
         eaten = true;
+        CancelInvoke(nameof(Flash));
+
         ghost.SetPosition(ghost.home.inside.position);
         ghost.home.Enable(duration);
 
@@ -55,42 +71,67 @@ public class GhostFrightened : GhostBehavior
 
     private void OnEnable()
     {
+        if (ai == null) ai = GetComponent<IAstarAI>();
+        if (destinationSetter == null) destinationSetter = GetComponent<AIDestinationSetter>();
+        if (aiPath == null) aiPath = GetComponent<AIPath>();
+
         blue.GetComponent<AnimatedSprite>().Restart();
         ghost.movement.speedMultiplier = 0.5f;
         eaten = false;
+        nextPickTime = 0f;
+
+        if (destinationSetter != null) destinationSetter.enabled = false;
+        if (aiPath != null)
+        {
+            normalMaxSpeed = aiPath.maxSpeed;
+            aiPath.maxSpeed = normalMaxSpeed * 0.5f;
+        }
+
+        PickFarthestPoint();
     }
 
     private void OnDisable()
     {
         ghost.movement.speedMultiplier = 1f;
         eaten = false;
+
+        if (aiPath != null && normalMaxSpeed > 0f) aiPath.maxSpeed = normalMaxSpeed;
+        if (destinationSetter != null) destinationSetter.enabled = true;
     }
 
-    private void OnTriggerEnter2D(Collider2D other)
+    private void Update()
     {
-        Node node = other.GetComponent<Node>();
+        if (!enabled || eaten || ai == null) return;
 
-        if (node != null && enabled)
+        if (ai.reachedDestination || Time.time >= nextPickTime)
         {
-            Vector2 direction = Vector2.zero;
-            float maxDistance = float.MinValue;
+            nextPickTime = Time.time + 1f;
+            PickFarthestPoint();
+        }
+    }
 
-            // Find the available direction that moves farthest from pacman
-            foreach (Vector2 availableDirection in node.availableDirections)
+    private void PickFarthestPoint()
+    {
+        if (ai == null || pacman == null || fleePoints == null || fleePoints.Length == 0) return;
+
+        Transform bestPoint = null;
+        float maxDist = -1f;
+
+        for (int i = 0; i < fleePoints.Length; i++)
+        {
+            if (fleePoints[i] == null) continue;
+            float dist = (fleePoints[i].position - pacman.position).sqrMagnitude;
+            if (dist > maxDist)
             {
-                // If the distance in this direction is greater than the current
-                // max distance then this direction becomes the new farthest
-                Vector3 newPosition = transform.position + new Vector3(availableDirection.x, availableDirection.y);
-                float distance = (ghost.target.position - newPosition).sqrMagnitude;
-
-                if (distance > maxDistance)
-                {
-                    direction = availableDirection;
-                    maxDistance = distance;
-                }
+                maxDist = dist;
+                bestPoint = fleePoints[i];
             }
+        }
 
-            ghost.movement.SetDirection(direction);
+        if (bestPoint != null)
+        {
+            ai.destination = bestPoint.position;
+            ai.SearchPath();
         }
     }
 
@@ -98,10 +139,10 @@ public class GhostFrightened : GhostBehavior
     {
         if (collision.gameObject.layer == LayerMask.NameToLayer("Pacman"))
         {
-            if (enabled) {
+            if (enabled)
+            {
                 Eaten();
             }
         }
     }
-
 }

@@ -64,14 +64,17 @@ public class GameManager : MonoBehaviour
         ResetState();
     }
 
+
     private void ResetState()
     {
         pacman.ResetState();
-        
-        for (int i = 0; i < ghosts.Length; i++) {
+
+        for (int i = 0; i < ghosts.Length; i++)
+        {
             ghosts[i].ResetState();
         }
     }
+
 
     private void GameOver()
     {

@@ -1,8 +1,19 @@
 using UnityEngine;
+using Pathfinding;
+
 
 [RequireComponent(typeof(Rigidbody2D))]
 public class GhostMovement : MonoBehaviour
 {
+
+    [SerializeField] private Transform target;
+    [SerializeField] private Transform pacman;
+    [SerializeField] private Transform[] targets;
+
+    private int currentTargetIndex = 0;
+    private IAstarAI ai;
+    private AIDestinationSetter destinationSetter;
+
     public float speed = 8f;
     public float speedMultiplier = 1f;
     public Vector2 initialDirection;
@@ -21,8 +32,16 @@ public class GhostMovement : MonoBehaviour
 
     private void Start()
     {
+        ai = GetComponent<IAstarAI>();
+        ai.destination = targets[currentTargetIndex].position;
+
+        destinationSetter = GetComponent<AIDestinationSetter>();
+        destinationSetter.target = targets[currentTargetIndex];
+
         ResetState();
     }
+
+
 
     public void ResetState()
     {
@@ -36,13 +55,33 @@ public class GhostMovement : MonoBehaviour
 
     private void Update()
     {
-
+        if (ai.reachedDestination)
+        {
+            if (currentTargetIndex == targets.Length - 1)
+            {
+                destinationSetter.target = pacman.transform;
+            }
+            else
+            {
+                currentTargetIndex++;
+                destinationSetter.target = targets[currentTargetIndex];
+            }
+        }
     }
+
+
 
     private void FixedUpdate()
     {
         
     }
+
+    public void ResetDestination()
+    {
+        currentTargetIndex = 0;
+        destinationSetter.target = targets[currentTargetIndex];
+    }
+
 
     public void SetDirection(Vector2 direction, bool forced = false)
     {

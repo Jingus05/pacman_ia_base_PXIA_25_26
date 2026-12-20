@@ -27,6 +27,8 @@ public class Ghost : MonoBehaviour
         ResetState();
     }
 
+    //Ghost.cs
+
     public void ResetState()
     {
         gameObject.SetActive(true);
@@ -36,14 +38,19 @@ public class Ghost : MonoBehaviour
         chase.Disable();
         scatter.Enable();
 
-        if (home != initialBehavior) {
+        movement.ResetDestination();
+
+        if (home != initialBehavior)
+        {
             home.Disable();
         }
 
-        if (initialBehavior != null) {
+        if (initialBehavior != null)
+        {
             initialBehavior.Enable();
         }
     }
+
 
     public void SetPosition(Vector3 position)
     {
