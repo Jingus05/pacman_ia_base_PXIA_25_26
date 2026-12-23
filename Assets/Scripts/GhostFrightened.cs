@@ -12,6 +12,7 @@ public class GhostFrightened : GhostBehavior
     [SerializeField] private Transform[] fleePoints;
 
     private bool eaten;
+    private bool hasSavedSpeed;
     private IAstarAI ai;
     private AIDestinationSetter destinationSetter;
     private AIPath aiPath;
@@ -83,8 +84,12 @@ public class GhostFrightened : GhostBehavior
         if (destinationSetter != null) destinationSetter.enabled = false;
         if (aiPath != null)
         {
-            normalMaxSpeed = aiPath.maxSpeed;
-            aiPath.maxSpeed = normalMaxSpeed * 0.5f;
+            if (!hasSavedSpeed && aiPath.maxSpeed > 0.1f)
+            {
+                normalMaxSpeed = aiPath.maxSpeed;
+                hasSavedSpeed = true;
+            }
+            aiPath.maxSpeed = normalMaxSpeed * 0.75f; // Sube a 0.8f si sigue lento
         }
 
         PickFarthestPoint();
@@ -102,10 +107,11 @@ public class GhostFrightened : GhostBehavior
     private void Update()
     {
         if (!enabled || eaten || ai == null) return;
+        if (aiPath != null && aiPath.pathPending) return;
 
         if (ai.reachedDestination || Time.time >= nextPickTime)
         {
-            nextPickTime = Time.time + 1f;
+            nextPickTime = Time.time + 2f;
             PickFarthestPoint();
         }
     }
@@ -128,7 +134,7 @@ public class GhostFrightened : GhostBehavior
             }
         }
 
-        if (bestPoint != null)
+        if (bestPoint != null && ai.destination != bestPoint.position)
         {
             ai.destination = bestPoint.position;
             ai.SearchPath();
